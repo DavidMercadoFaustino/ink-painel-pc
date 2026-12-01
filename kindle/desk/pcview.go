@@ -104,7 +104,7 @@ const (
 
 func pcView(v *View, d *Desk, st Status) {
 	img := v.Img
-	top := barH + 2
+	top := barH + 2 + pcSwitchH
 	p := d.PC
 	now := st.Now.Unix()
 	if p == nil || p.At == 0 {
@@ -550,4 +550,40 @@ func shortRepo(r string) string {
 		return r[i+1:]
 	}
 	return r
+}
+
+// ---------- the PC tab's three pages ----------
+
+// pcSwitchH: how far the pages start lower, for the page switch over them.
+const pcSwitchH = 32
+
+func isPCPage(tab string) bool { return tab == "pc" || tab == "ia" || tab == "tempo" }
+
+// pcPages: Sistema · IA · Tempo, a segmented switch at the top of the PC tab (a dot on IA while a
+// Claude Code session waits for you). Two-finger swipes go through the pages too.
+func pcPages(v *View, ui *UI) {
+	img := v.Img
+	pages := []struct{ id, name string }{{"pc", "Sistema"}, {"ia", "IA"}, {"tempo", "Tempo"}}
+	const cw, h = 150, 38
+	x0 := (LW - cw*len(pages)) / 2
+	seg := image.Rect(x0, barH+12, x0+cw*len(pages), barH+12+h)
+	strokeRoundRect(img, seg, h/2, 2, ink)
+	f := face("uiBold", 16)
+	for i, p := range pages {
+		cell := image.Rect(seg.Min.X+i*cw, seg.Min.Y, seg.Min.X+(i+1)*cw, seg.Max.Y)
+		c := ink
+		if ui.Tab == p.id {
+			fillRoundRect(img, seg, h/2, ink, cell)
+			c = paper
+		} else if i > 0 && ui.Tab != pages[i-1].id {
+			fillRect(img, image.Rect(cell.Min.X-1, cell.Min.Y+8, cell.Min.X+1, cell.Max.Y-8), grey3)
+		}
+		cx := (cell.Min.X + cell.Max.X) / 2
+		drawCentered(img, f, cx, cell.Min.Y+h/2+capHeight(f)/2, p.name, c)
+		if p.id == "ia" && iaWaiting > 0 {
+			dx := float64(cx + textW(f, p.name)/2 + 10)
+			fillCircle(img, dx, float64(cell.Min.Y+h/2-6), 5, c)
+		}
+		v.add(Target{R: image.Rect(cell.Min.X, barH+2, cell.Max.X, seg.Max.Y+8), Show: cell, Act: "tab", Arg: p.id})
+	}
 }

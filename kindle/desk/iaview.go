@@ -45,7 +45,7 @@ const (
 
 func iaView(v *View, d *Desk, st Status) {
 	img := v.Img
-	top := barH + 2
+	top := barH + 2 + pcSwitchH
 	now := st.Now.Unix()
 	fillRect(img, image.Rect(iaQL-16, top+22, iaQL-14, LH-46), grey4)
 	if d.PC != nil {

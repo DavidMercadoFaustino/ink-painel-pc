@@ -89,6 +89,7 @@ type UI struct {
 	NoEvent       bool                              // standby clock: hide the next calendar event
 	StandbyAt     time.Time                         // when that bar was opened (it hides after 10 s)
 	UpdateReady   bool                              // a newer build is downloaded; the header offers to install it
+	PCPage        string                            // the PC tab's page last open: pc (Sistema), ia or tempo
 	Icons         map[string]map[string]*image.Gray // app icons for deck tiles: machine → label → icon
 	IconsKey      map[string]string                 // machine → icons version held
 	DeckProfile   string                            // deck picked with the MacBook | PC switch ("" = current profile's)
@@ -233,12 +234,15 @@ func render(d *Desk, st Status, ui *UI) *View {
 			weatherView(v, st, ui)
 		case "pc":
 			v.Kind = "pc"
+			pcPages(v, ui)
 			pcView(v, d, st)
 		case "ia":
 			v.Kind = "ia"
+			pcPages(v, ui)
 			iaView(v, d, st)
 		case "tempo":
 			v.Kind = "tempo"
+			pcPages(v, ui)
 			tempoView(v, d, st)
 		default:
 			v.Kind = "tasks"
@@ -418,19 +422,26 @@ func tabBar(v *View, ui *UI) {
 	tabs := []struct {
 		id, name string
 		glyph    func(img *image.Gray, cx, cy float64, c uint8)
-	}{{"tasks", "Tasks", tasksGlyph}, {"deck", "Deck", deckGlyph}, {"calendar", "Calendar", calendarGlyph}, {"weather", "Weather", weatherGlyph}, {"pc", "PC", pcGlyph}, {"ia", "IA", iaGlyph}, {"tempo", "Tempo", tempoGlyph}}
+	}{{"tasks", "Tasks", tasksGlyph}, {"deck", "Deck", deckGlyph}, {"calendar", "Calendar", calendarGlyph}, {"weather", "Weather", weatherGlyph}, {"pc", "PC", pcGlyph}}
 	tf := face("uiBold", 16)
+	on := func(id string) bool { return ui.Tab == id || (id == "pc" && isPCPage(ui.Tab)) }
+	arg := func(id string) string {
+		if id == "pc" && isPCPage(ui.PCPage) {
+			return ui.PCPage // back to the page last open
+		}
+		return id
+	}
 	switch tabStyle {
 	case "icons": // three square icon buttons, current one filled
 		for i, t := range tabs {
 			r := image.Rect(232+i*60, 13, 232+i*60+52, 59)
-			c := buttonFace(img, r, 8, ui.Tab == t.id)
+			c := buttonFace(img, r, 8, on(t.id))
 			t.glyph(img, float64(r.Min.X+r.Max.X)/2, 36, c)
-			if t.id == "ia" && iaWaiting > 0 { // a Claude Code session is waiting for you
+			if t.id == "pc" && iaWaiting > 0 { // a Claude Code session is waiting for you
 				fillCircle(img, float64(r.Max.X-3), float64(r.Min.Y+3), 8, paper)
 				fillCircle(img, float64(r.Max.X-3), float64(r.Min.Y+3), 6, ink)
 			}
-			v.add(Target{R: image.Rect(r.Min.X-4, 0, r.Max.X+4, barH), Show: r, Act: "tab", Arg: t.id})
+			v.add(Target{R: image.Rect(r.Min.X-4, 0, r.Max.X+4, barH), Show: r, Act: "tab", Arg: arg(t.id)})
 		}
 	case "underline": // icon + word, a thick bar under the current one
 		x := 232
@@ -439,10 +450,10 @@ func tabBar(v *View, ui *UI) {
 			r := image.Rect(x, 0, x+w, barH)
 			t.glyph(img, float64(x+14+11), 36, ink)
 			drawText(img, tf, x+14+30, 36+capHeight(tf)/2, t.name, ink)
-			if ui.Tab == t.id {
+			if on(t.id) {
 				fillRect(img, image.Rect(x+6, barH-6, x+w-6, barH), ink)
 			}
-			v.add(Target{R: r, Show: image.Rect(x+4, 12, x+w-4, 60), Act: "tab", Arg: t.id})
+			v.add(Target{R: r, Show: image.Rect(x+4, 12, x+w-4, 60), Act: "tab", Arg: arg(t.id)})
 			x += w
 		}
 	default: // segmented: one box, three equal cells with icon + word, current one filled
@@ -451,7 +462,7 @@ func tabBar(v *View, ui *UI) {
 		for i, t := range tabs {
 			cell := image.Rect(seg.Min.X+i*cw, seg.Min.Y, seg.Min.X+(i+1)*cw, seg.Max.Y)
 			c := ink
-			if ui.Tab == t.id {
+			if on(t.id) {
 				fillRoundRect(img, seg, 8, ink, cell)
 				c = paper
 			}
@@ -462,7 +473,7 @@ func tabBar(v *View, ui *UI) {
 			x0 := (cell.Min.X+cell.Max.X)/2 - w/2
 			t.glyph(img, float64(x0+11), 36, c)
 			drawText(img, tf, x0+30, 36+capHeight(tf)/2, t.name, c)
-			v.add(Target{R: image.Rect(cell.Min.X, 0, cell.Max.X, barH), Show: cell, Act: "tab", Arg: t.id})
+			v.add(Target{R: image.Rect(cell.Min.X, 0, cell.Max.X, barH), Show: cell, Act: "tab", Arg: arg(t.id)})
 		}
 		strokeRoundRect(img, seg, 8, 2, ink)
 	}

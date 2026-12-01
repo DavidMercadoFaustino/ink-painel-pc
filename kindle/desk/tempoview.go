@@ -39,7 +39,7 @@ const (
 
 func tempoView(v *View, d *Desk, st Status) {
 	img := v.Img
-	top := barH + 2
+	top := barH + 2 + pcSwitchH
 	var s *PCScreen
 	if d.PC != nil {
 		s = d.PC.Screen

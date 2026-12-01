@@ -141,6 +141,9 @@ func loadUI(path string) *UI {
 		}
 		if s.Tab == "deck" || s.Tab == "calendar" || s.Tab == "weather" || s.Tab == "pc" || s.Tab == "ia" || s.Tab == "tempo" {
 			ui.Tab = s.Tab
+			if isPCPage(s.Tab) {
+				ui.PCPage = s.Tab
+			}
 		}
 	}
 	ui.SetKey = settingsKey(ui)
@@ -803,6 +806,9 @@ func run(cfg Config, client *Client, statePath, dir string) int {
 		switch t.Act {
 		case "tab":
 			ui.Tab, ui.Note = t.Arg, ""
+			if isPCPage(t.Arg) {
+				ui.PCPage = t.Arg
+			}
 			ui.DeckProfile, ui.DeckPage, ui.DeckAll, ui.ConfirmRemove, ui.DeckEdit = "", 0, false, -1, false // the Deck opens on the favourites of the computer in use
 			ui.WeatherDay = 0                                                                                // and the weather on now
 			if t.Arg == "calendar" {
