@@ -18,7 +18,7 @@ import (
 	"fyne.io/systray"
 )
 
-const version = "1.3.1" // 1.3 + the PC tab (painel do PC)
+const version = "1.3.2" // 1.3 + the PC and IA tabs
 
 //go:embed icon.ico
 var iconICO []byte
@@ -104,6 +104,7 @@ func main() {
 	go appList()
 	go watchMusic()
 	go watchPC() // the PC tab on the Kindle (pcstats.go)
+	go watchClaudeSessions() // the IA tab on the Kindle (claudesessions.go)
 	systray.Run(onReady, stopServer)
 }
 

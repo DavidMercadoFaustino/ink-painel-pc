@@ -32,25 +32,27 @@ type Desk struct {
 		Server string `json:"server"`
 		Name   string `json:"name"`
 	} `json:"move_to"` // the computer moved Desk Buddy to this server: follow it
-	Screen    string          `json:"screen"` // tasks, night, message
-	Message   string          `json:"message"`
-	Profile   string          `json:"profile"`
-	Reason    string          `json:"reason"`
-	Mode      string          `json:"mode"`     // work, home, auto
-	PCLabel   string          `json:"pc_label"` // "Linux" when the connected PC runs Linux, else "Windows"
-	Tasks     []Task          `json:"tasks"`
-	OpenTotal int             `json:"open_total"`
-	Claude    *Claude         `json:"claude"`
-	Agenda    []Event         `json:"agenda"`          // now and next, until the end of tomorrow
-	CalList   []CalShow       `json:"calendar_list"`   // every calendar, and which list it shows on
-	Computers []string        `json:"computers"`       // computers with the helper ("mac", "pc"); nil on older backends
-	KindleSet *KindleSettings `json:"kindle_settings"` // this Kindle's settings as last changed anywhere (ksync.go)
-	Calendars int             `json:"calendars"`       // calendars connected for this profile
-	Deck      *Deck           `json:"deck"`            // missing on the old Mac backend
-	Pomodoro  *Pomo           `json:"pomodoro"`
-	Music     *Music          `json:"music"`
-	PC        *PCStats        `json:"pc"` // the PC tab (pcview.go); nil on the original server
-	Settings  map[string]any  `json:"settings"`
+	Screen     string          `json:"screen"` // tasks, night, message
+	Message    string          `json:"message"`
+	Profile    string          `json:"profile"`
+	Reason     string          `json:"reason"`
+	Mode       string          `json:"mode"`     // work, home, auto
+	PCLabel    string          `json:"pc_label"` // "Linux" when the connected PC runs Linux, else "Windows"
+	Tasks      []Task          `json:"tasks"`
+	OpenTotal  int             `json:"open_total"`
+	Claude     *Claude         `json:"claude"`
+	Agenda     []Event         `json:"agenda"`          // now and next, until the end of tomorrow
+	CalList    []CalShow       `json:"calendar_list"`   // every calendar, and which list it shows on
+	Computers  []string        `json:"computers"`       // computers with the helper ("mac", "pc"); nil on older backends
+	KindleSet  *KindleSettings `json:"kindle_settings"` // this Kindle's settings as last changed anywhere (ksync.go)
+	Calendars  int             `json:"calendars"`       // calendars connected for this profile
+	Deck       *Deck           `json:"deck"`            // missing on the old Mac backend
+	Pomodoro   *Pomo           `json:"pomodoro"`
+	Music      *Music          `json:"music"`
+	PC         *PCStats        `json:"pc"`          // the PC tab (pcview.go); nil on the original server
+	Sessions   []AISession     `json:"sessions"`    // the IA tab (iaview.go)
+	SessionsAt float64         `json:"sessions_at"` // when the PC last sent them; 0 = never
+	Settings   map[string]any  `json:"settings"`
 	// for the Auto theme: the computer in use's appearance ("dark", "light", "" = unknown)
 	// and today's sunrise / sunset
 	Appearance string `json:"appearance"`

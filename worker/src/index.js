@@ -263,6 +263,30 @@ async function handle(request, env, ctx) {
       if (profile !== before || (typeof b.dark === "boolean" && b.dark !== wasDark) || (os && os !== wasOS)) await db.changed();
       return json({ profile });
     }
+    // Claude Code sessions on the PC (the IA tab): Desk Buddy reads the status files Claude Code writes
+    // (~/.claude/sessions/*.json) and sends the list when it changes, and once a minute as a sign of life.
+    // Only a change wakes the Kindles; the old single "claude" card is kept in step from the list.
+    if (path === "/api/claude/sessions" && method === "POST") {
+      const b = await body(request);
+      if (!Array.isArray(b.sessions)) throw new HttpError(400, "sessions must be a list");
+      const str = (v, n) => String(v ?? "").slice(0, n);
+      const list = b.sessions.slice(0, 12).map((s) => ({
+        id: str(s.id, 80),
+        project: str(s.project, 80),
+        title: str(s.title, 120),
+        status: ["busy", "waiting", "idle"].includes(s.status) ? s.status : "idle",
+        waiting_for: str(s.waiting_for, 60),
+        since: Number(s.since) || 0,
+        started: Number(s.started) || 0,
+      }));
+      const prev = (await db.get("claude_sessions"))?.list ?? [];
+      await db.set("claude_sessions", { at: now(), list });
+      if (JSON.stringify(prev) !== JSON.stringify(list)) {
+        await db.set("claude", claudeSummary(list));
+        await db.changed();
+      }
+      return json({ ok: true });
+    }
     if (path === "/api/claude" && method === "POST") {
       const b = await body(request);
       if (!["working", "input", "done", "idle"].includes(b.state)) throw new HttpError(400, "state must be working, input, done or idle");
@@ -575,7 +599,7 @@ async function handle(request, env, ctx) {
   // Anything that changes data tells a waiting Kindle (GET /api/desk?wait). Heartbeats only when
   // the list or light / dark changed (above); logs and the computers' own reports don't count.
   if (method !== "GET" && res.status < 400 && (path.startsWith("/api/") || path.startsWith("/do/"))
-      && !/^\/api\/(heartbeat|kindle\/log|pair|deck\/icons|helper\/log|connect|pc\/stats)/.test(path)) {
+      && !/^\/api\/(heartbeat|kindle\/log|pair|deck\/icons|helper\/log|connect|pc\/stats|claude\/sessions)/.test(path)) {
     await db.changed();
   }
 
@@ -592,6 +616,18 @@ const moveNote = (m) => (m && m.server ? { server: m.server, name: m.name || "" 
 // ---------- storage and rules ----------
 
 const now = () => Date.now() / 1000;
+
+// The single "claude" card (Tasks tab, standby notes) from the PC's session list: the one waiting
+// for you, else one working, else the one that finished last.
+function claudeSummary(list) {
+  const w = list.find((s) => s.status === "waiting");
+  if (w) return { state: "input", text: w.project, at: w.since || now() };
+  const b = list.find((s) => s.status === "busy");
+  if (b) return { state: "working", text: b.project, at: b.since || now() };
+  const i = list.filter((s) => s.status === "idle").sort((a, z) => z.since - a.since)[0];
+  if (i) return { state: "done", text: i.project, at: i.since || now() };
+  return { state: "idle", text: "", at: now() };
+}
 
 class Store {
   constructor(db, tz, ctx) {
@@ -1213,6 +1249,9 @@ class Store {
       pomodoro: await this.pomoInfo(),
       music: musicNow(kv),
       pc: kv.pc_stats ?? null, // the PC tab (its own freshness is in .at)
+      // the IA tab: Claude Code sessions, while the PC keeps sending them (it does every minute)
+      sessions: kv.claude_sessions && now() - kv.claude_sessions.at < 180 ? kv.claude_sessions.list : [],
+      sessions_at: kv.claude_sessions?.at ?? 0,
       settings: Object.fromEntries(Object.entries(SETTINGS).map(([k, d]) => [k, (kv.settings || {})[k] ?? d.def])),
       now: Math.floor(t),
       utc_offset: l.offset,

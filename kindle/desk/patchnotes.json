@@ -1,5 +1,15 @@
 [
   {
+    "n": 5,
+    "date": "2026-12-01",
+    "items": [
+      "Nova aba IA: as sessões do Claude Code abertas no PC, as que esperam você primeiro e em destaque",
+      "Um ponto no ícone da aba IA avisa quando uma sessão espera você, de qualquer aba",
+      "A tela acorda na hora quando uma sessão começa a esperar",
+      "As cotas do Claude Code e do Codex também aparecem na aba IA"
+    ]
+  },
+  {
     "n": 4,
     "date": "2026-12-01",
     "items": [

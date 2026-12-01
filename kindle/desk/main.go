@@ -139,7 +139,7 @@ func loadUI(path string) *UI {
 		if ui.SetAt == 0 {
 			ui.SetDirty = true // never synced: send this Kindle's settings up first (ksync.go)
 		}
-		if s.Tab == "deck" || s.Tab == "calendar" || s.Tab == "weather" || s.Tab == "pc" {
+		if s.Tab == "deck" || s.Tab == "calendar" || s.Tab == "weather" || s.Tab == "pc" || s.Tab == "ia" {
 			ui.Tab = s.Tab
 		}
 	}
@@ -759,7 +759,7 @@ func run(cfg Config, client *Client, statePath, dir string) int {
 		}
 		minute = st.Now.Minute()
 		v := safeRender()
-		tabs := map[string]bool{"tasks": true, "deck": true, "calendar": true, "weather": true, "pc": true}
+		tabs := map[string]bool{"tasks": true, "deck": true, "calendar": true, "weather": true, "pc": true, "ia": true}
 		if view != nil && view.Kind != v.Kind && !(tabs[view.Kind] && tabs[v.Kind]) {
 			w = Flash // a different screen altogether: clear it properly
 		}
@@ -1549,8 +1549,8 @@ func run(cfg Config, client *Client, statePath, dir string) int {
 			// Two or more fingers swiped sideways: the next or previous tab (Tasks, Deck,
 			// Calendar, Weather). One-finger swipes keep their own jobs (pages, months, clocks).
 			if t.Fingers >= 2 && abs(dx) > 100 && abs(dx) > abs(dy) && ui.Edit == nil && !ui.Menu &&
-				(view.Kind == "tasks" || view.Kind == "deck" || view.Kind == "calendar" || view.Kind == "weather" || view.Kind == "pc") {
-				tabs := []string{"tasks", "deck", "calendar", "weather", "pc"}
+				(view.Kind == "tasks" || view.Kind == "deck" || view.Kind == "calendar" || view.Kind == "weather" || view.Kind == "pc" || view.Kind == "ia") {
+				tabs := []string{"tasks", "deck", "calendar", "weather", "pc", "ia"}
 				i := 0
 				for j, tb := range tabs {
 					if tb == ui.Tab {

@@ -258,6 +258,11 @@ func sparkline(img *image.Gray, r image.Rectangle, vals []float64) {
 // ---------- COTAS DE IA ----------
 
 func pcQuotas(img *image.Gray, qs []PCQuota, top int, now int64) int {
+	return quotasAt(img, qs, top, now, pcC2L, pcC2R)
+}
+
+// quotasAt: the AI quota bars in the column x0..x1 (the PC tab's middle column, the IA tab's right one).
+func quotasAt(img *image.Gray, qs []PCQuota, top int, now int64, pcC2L, pcC2R int) int {
 	pcHead(img, pcC2L, top+40, "COTAS DE IA")
 	y := top + 74
 	if len(qs) == 0 {
