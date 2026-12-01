@@ -1,8 +1,13 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -133,5 +138,63 @@ func TestClaudeQuotaReadsCredentials(t *testing.T) {
 	claudeQuota()
 	if q := quotasNow(); len(q) != 1 || q[0].Error != "Claude Code sem login de assinatura neste PC" {
 		t.Fatalf("no token: %+v", q)
+	}
+}
+
+// David's PC: the file keeps the fields with empty tokens, the real login is in Credential Manager.
+func TestClaudeLoginFromCredentialManager(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	os.MkdirAll(filepath.Join(home, ".claude"), 0o700)
+	os.WriteFile(filepath.Join(home, ".claude", ".credentials.json"),
+		[]byte(`{"claudeAiOauth":{"accessToken":"","refreshToken":"","expiresAt":0,"scopes":[],"subscriptionType":"pro","rateLimitTier":"default_claude_ai"}}`), 0o600)
+	store := map[string]string{
+		"Claude Code-credentials/claude-code-user": `{"claudeAiOauth":{"accessToken":"sk-ant-oat01-real","expiresAt":4102444800000,"subscriptionType":"pro"},"mcpOAuth":{}}`,
+	}
+	read := func(k string) (string, bool) { v, ok := store[k]; return v, ok }
+	l := claudeLogin(read)
+	if !l.found || l.token != "sk-ant-oat01-real" || l.exp != 4102444800000 || l.sub != "pro" {
+		t.Fatalf("login: %+v", l)
+	}
+	// nothing in Credential Manager either: found, but no token
+	l = claudeLogin(func(string) (string, bool) { return "", false })
+	if !l.found || l.token != "" || l.sub != "pro" {
+		t.Fatalf("empty: %+v", l)
+	}
+	// no file at all, login only in Credential Manager
+	os.Remove(filepath.Join(home, ".claude", ".credentials.json"))
+	if l = claudeLogin(read); !l.found || l.token != "sk-ant-oat01-real" {
+		t.Fatalf("credman only: %+v", l)
+	}
+	// neither: Claude Code isn't on this PC
+	if l = claudeLogin(func(string) (string, bool) { return "", false }); l.found {
+		t.Fatalf("none: %+v", l)
+	}
+}
+
+func TestCredManJSONChunks(t *testing.T) {
+	big := `{"claudeAiOauth":{"accessToken":"t"},"pad":"` + strings.Repeat("x", 3000) + `"}`
+	enc := base64.StdEncoding.EncodeToString([]byte(big))
+	sum := sha256.Sum256([]byte(`D:\claude`))
+	service := "Claude Code-credentials-" + hex.EncodeToString(sum[:4])
+	store := map[string]string{}
+	n := 0
+	for i := 0; i < len(enc); i += 2400 {
+		store[fmt.Sprintf("%s/claude-code-user#%d", service, n)] = enc[i:min(i+2400, len(enc))]
+		n++
+	}
+	store[service+"/claude-code-user#m"] = fmt.Sprintf(`{"n":%d,"l":%d}`, n, len(enc))
+	read := func(k string) (string, bool) { v, ok := store[k]; return v, ok }
+	if got, ok := credManJSON(`D:\claude`, read); !ok || got != big {
+		t.Fatalf("chunks: ok=%v len=%d", ok, len(got))
+	}
+	if _, ok := credManJSON("", read); ok {
+		t.Fatal("the default entry is a different one")
+	}
+	store[service+"/claude-code-user#m"] = fmt.Sprintf(`{"n":%d,"l":%d}`, n, len(enc)+1)
+	if _, ok := credManJSON(`D:\claude`, read); ok {
+		t.Fatal("a wrong length must not pass")
 	}
 }

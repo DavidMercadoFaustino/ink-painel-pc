@@ -47,17 +47,17 @@ const (
 )
 
 type pdhState struct {
-	query                         uintptr
-	gpu, vram, netIn, netOut      uintptr
-	primed                        bool
+	query                    uintptr
+	gpu, vram, netIn, netOut uintptr
+	primed                   bool
 }
 
 var (
-	pdhS          *pdhState
-	lastIdle      uint64
-	lastTotal     uint64
-	procPrev      = map[uint32]procTimes{}
-	procPrevAt    time.Time
+	pdhS       *pdhState
+	lastIdle   uint64
+	lastTotal  uint64
+	procPrev   = map[uint32]procTimes{}
+	procPrevAt time.Time
 )
 
 type procTimes struct {
@@ -83,9 +83,9 @@ func sampleSystem() *pcSys {
 
 	// memory
 	var ms struct {
-		Length, MemoryLoad                                      uint32
-		TotalPhys, AvailPhys, TotalPageFile, AvailPageFile      uint64
-		TotalVirtual, AvailVirtual, AvailExtendedVirtual        uint64
+		Length, MemoryLoad                                 uint32
+		TotalPhys, AvailPhys, TotalPageFile, AvailPageFile uint64
+		TotalVirtual, AvailVirtual, AvailExtendedVirtual   uint64
 	}
 	ms.Length = uint32(unsafe.Sizeof(ms))
 	if r, _, _ := procGlobalMemoryStatusEx.Call(uintptr(unsafe.Pointer(&ms))); r != 0 {
@@ -118,7 +118,7 @@ func sampleSystem() *pcSys {
 	// battery
 	var ps struct {
 		ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag uint8
-		BatteryLifeTime, BatteryFullLifeTime                           uint32
+		BatteryLifeTime, BatteryFullLifeTime                            uint32
 	}
 	if r, _, _ := procGetSystemPowerStatus.Call(uintptr(unsafe.Pointer(&ps))); r != 0 {
 		if ps.BatteryFlag&128 == 0 && ps.BatteryLifePercent <= 100 { // 128: no battery; 255: unknown

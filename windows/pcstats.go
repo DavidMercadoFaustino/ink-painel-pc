@@ -18,6 +18,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -219,33 +222,20 @@ func homeDir() string {
 // sign-in (read only: an expired token is left for Claude Code to renew). It returns when to ask
 // again: 5 minutes, or longer when told to slow down.
 func claudeQuota() time.Duration {
-	path := filepath.Join(homeDir(), ".claude", ".credentials.json")
-	b, err := os.ReadFile(path)
-	if err != nil {
+	login := claudeLogin(readGenericCredential)
+	if !login.found {
 		return 10 * time.Minute // no Claude Code on this PC: nothing to show, look again later
 	}
-	// Read loosely: Claude Code has written expiresAt as a number, a float and an ISO date over time,
-	// and one odd field must not hide the token.
-	var raw struct {
-		OAuth map[string]any `json:"claudeAiOauth"`
-	}
-	q := pcQuota{ID: "claude", Name: "Claude Code", At: time.Now().Unix()}
-	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")) // a BOM, if an editor added one
-	if err := json.Unmarshal(b, &raw); err != nil {
-		q.Error = "Não consegui ler o login do Claude Code (" + shortErr(err) + ")"
-		setQuota(q)
-		return 10 * time.Minute
-	}
-	token, _ := raw.OAuth["accessToken"].(string)
-	sub, _ := raw.OAuth["subscriptionType"].(string)
-	tier, _ := raw.OAuth["rateLimitTier"].(string)
-	if token == "" {
+	q := pcQuota{ID: "claude", Name: "Claude Code", At: time.Now().Unix(), Plan: claudePlan(login.sub, login.tier)}
+	if login.token == "" {
 		q.Error = "Claude Code sem login de assinatura neste PC"
+		if login.readErr != "" {
+			q.Error = "Não consegui ler o login do Claude Code (" + login.readErr + ")"
+		}
 		setQuota(q)
-		return 10 * time.Minute
+		return 2 * time.Minute // it may log in any minute
 	}
-	q.Plan = claudePlan(sub, tier)
-	if exp := expiryMillis(raw.OAuth["expiresAt"]); exp > 0 && time.Now().UnixMilli() > exp {
+	if login.exp > 0 && time.Now().UnixMilli() > login.exp {
 		q.Error = "Login expirado: abra o Claude Code para renovar"
 		setQuota(q)
 		return 2 * time.Minute
@@ -253,7 +243,7 @@ func claudeQuota() time.Duration {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.anthropic.com/api/oauth/usage", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Authorization", "Bearer "+login.token)
 	req.Header.Set("anthropic-beta", "oauth-2025-04-20")
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := http.DefaultClient.Do(req)
@@ -359,6 +349,108 @@ func parseClaudeUsage(body []byte) ([]pcLimit, string) {
 		extra = fmt.Sprintf("Uso extra ligado · %.0f%%", u.Extra.Utilization)
 	}
 	return out, extra
+}
+
+type claudeLoginInfo struct {
+	token, sub, tier string
+	exp              int64  // Unix ms, 0 = unknown
+	found            bool   // Claude Code's login store exists on this PC
+	readErr          string // the file was there but couldn't be read
+}
+
+// claudeLogin finds Claude Code's claude.ai login: ~/.claude/.credentials.json (or
+// CLAUDE_CONFIG_DIR's), and when that holds no token, Windows Credential Manager, where newer
+// Claude Code builds on Windows keep it (the file is then left empty or with only mcpOAuth).
+// readCred reads one generic credential (credman_windows.go; tests pass their own).
+func claudeLogin(readCred func(string) (string, bool)) claudeLoginInfo {
+	dir := os.Getenv("CLAUDE_CONFIG_DIR")
+	custom := dir
+	if dir == "" {
+		dir = filepath.Join(homeDir(), ".claude")
+	}
+	var info claudeLoginInfo
+	fill := func(o map[string]any) {
+		token, _ := o["accessToken"].(string)
+		sub, _ := o["subscriptionType"].(string)
+		tier, _ := o["rateLimitTier"].(string)
+		if token != "" || info.token == "" {
+			info.token = token
+			info.exp = expiryMillis(o["expiresAt"])
+		}
+		info.sub = firstNonEmpty(sub, info.sub)
+		info.tier = firstNonEmpty(tier, info.tier)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, ".credentials.json")); err == nil {
+		info.found = true
+		if o, err := claudeOAuth(b); err != nil {
+			info.readErr = shortErr(err)
+		} else {
+			fill(o)
+		}
+	}
+	if info.token == "" {
+		if js, ok := credManJSON(custom, readCred); ok {
+			info.found = true
+			if o, err := claudeOAuth([]byte(js)); err == nil {
+				info.readErr = ""
+				fill(o)
+			}
+		}
+	}
+	return info
+}
+
+// claudeOAuth: the claudeAiOauth object of a login store, read loosely (expiresAt has been a
+// number, a float and an ISO date over time, and one odd field must not hide the token).
+func claudeOAuth(b []byte) (map[string]any, error) {
+	var raw struct {
+		OAuth map[string]any `json:"claudeAiOauth"`
+	}
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")) // a BOM, if an editor added one
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil, err
+	}
+	return raw.OAuth, nil
+}
+
+// credManJSON: Claude Code's login as it writes it into Credential Manager (through Bun.secrets):
+// the generic credential "<service>/claude-code-user", service "Claude Code-credentials" (with
+// "-" and the first 8 hex digits of SHA-256 of CLAUDE_CONFIG_DIR when that is set). A value over
+// 2400 bytes is base64, split across "#0".."#n-1" beside a "#m" manifest {"n": chunks, "l": length}.
+func credManJSON(configDir string, read func(string) (string, bool)) (string, bool) {
+	service := "Claude Code-credentials"
+	if configDir != "" {
+		sum := sha256.Sum256([]byte(configDir))
+		service += "-" + hex.EncodeToString(sum[:4])
+	}
+	target := func(suffix string) string { return service + "/claude-code-user" + suffix }
+	m, ok := read(target("#m"))
+	if !ok {
+		return read(target(""))
+	}
+	var man struct {
+		N int `json:"n"`
+		L int `json:"l"`
+	}
+	if json.Unmarshal([]byte(m), &man) != nil || man.N <= 0 || man.N > 256 {
+		return "", false
+	}
+	var enc strings.Builder
+	for i := 0; i < man.N; i++ {
+		part, ok := read(target(fmt.Sprintf("#%d", i)))
+		if !ok {
+			return "", false
+		}
+		enc.WriteString(part)
+	}
+	if enc.Len() != man.L {
+		return "", false
+	}
+	dec, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(enc.String(), "="))
+	if err != nil {
+		return "", false
+	}
+	return string(dec), true
 }
 
 // expiryMillis: expiresAt as Unix milliseconds, whether it came as a number (ms or s) or an ISO date.
