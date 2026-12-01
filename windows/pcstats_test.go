@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -96,5 +98,40 @@ func TestSetQuotaKeepsLastGood(t *testing.T) {
 	q := quotasNow()
 	if len(q) != 1 || len(q[0].Limits) != 1 || q[0].Error != "Sem conexão" || q[0].Plan != "Max" {
 		t.Fatalf("kept: %+v", q)
+	}
+}
+
+func TestExpiryMillis(t *testing.T) {
+	for _, c := range []struct {
+		in   any
+		want int64
+	}{{1796140000000.0, 1796140000000}, {1796140000.0, 1796140000000}, {"1796140000000", 1796140000000},
+		{"2026-12-01T12:00:00Z", time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC).UnixMilli()}, {nil, 0}, {true, 0}} {
+		if got := expiryMillis(c.in); got != c.want {
+			t.Errorf("expiryMillis(%v) = %d, want %d", c.in, got, c.want)
+		}
+	}
+}
+
+func TestClaudeQuotaReadsCredentials(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	os.MkdirAll(filepath.Join(home, ".claude"), 0o700)
+	write := func(s string) {
+		os.WriteFile(filepath.Join(home, ".claude", ".credentials.json"), []byte(s), 0o600)
+	}
+	quotas = map[string]pcQuota{}
+	// expired, with expiresAt written as a float and extra fields (scopes): must read the token
+	write(`{"claudeAiOauth":{"accessToken":"sk-ant-oat01-x","refreshToken":"r","expiresAt":1.7e12,"scopes":["user:inference"],"subscriptionType":"pro","rateLimitTier":null}}`)
+	claudeQuota()
+	if q := quotasNow(); len(q) != 1 || q[0].Error != "Login expirado: abra o Claude Code para renovar" || q[0].Plan != "Pro" {
+		t.Fatalf("expired: %+v", q)
+	}
+	quotas = map[string]pcQuota{}
+	write("\xef\xbb\xbf{\"claudeAiOauth\":{\"refreshToken\":\"r\"}}")
+	claudeQuota()
+	if q := quotasNow(); len(q) != 1 || q[0].Error != "Claude Code sem login de assinatura neste PC" {
+		t.Fatalf("no token: %+v", q)
 	}
 }

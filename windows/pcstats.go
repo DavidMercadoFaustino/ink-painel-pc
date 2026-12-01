@@ -224,22 +224,28 @@ func claudeQuota() time.Duration {
 	if err != nil {
 		return 10 * time.Minute // no Claude Code on this PC: nothing to show, look again later
 	}
-	var cred struct {
-		OAuth struct {
-			AccessToken      string `json:"accessToken"`
-			ExpiresAt        int64  `json:"expiresAt"` // ms
-			SubscriptionType string `json:"subscriptionType"`
-			RateLimitTier    string `json:"rateLimitTier"`
-		} `json:"claudeAiOauth"`
+	// Read loosely: Claude Code has written expiresAt as a number, a float and an ISO date over time,
+	// and one odd field must not hide the token.
+	var raw struct {
+		OAuth map[string]any `json:"claudeAiOauth"`
 	}
 	q := pcQuota{ID: "claude", Name: "Claude Code", At: time.Now().Unix()}
-	if json.Unmarshal(b, &cred) != nil || cred.OAuth.AccessToken == "" {
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")) // a BOM, if an editor added one
+	if err := json.Unmarshal(b, &raw); err != nil {
+		q.Error = "Não consegui ler o login do Claude Code (" + shortErr(err) + ")"
+		setQuota(q)
+		return 10 * time.Minute
+	}
+	token, _ := raw.OAuth["accessToken"].(string)
+	sub, _ := raw.OAuth["subscriptionType"].(string)
+	tier, _ := raw.OAuth["rateLimitTier"].(string)
+	if token == "" {
 		q.Error = "Claude Code sem login de assinatura neste PC"
 		setQuota(q)
 		return 10 * time.Minute
 	}
-	q.Plan = claudePlan(cred.OAuth.SubscriptionType, cred.OAuth.RateLimitTier)
-	if cred.OAuth.ExpiresAt > 0 && time.Now().UnixMilli() > cred.OAuth.ExpiresAt {
+	q.Plan = claudePlan(sub, tier)
+	if exp := expiryMillis(raw.OAuth["expiresAt"]); exp > 0 && time.Now().UnixMilli() > exp {
 		q.Error = "Login expirado: abra o Claude Code para renovar"
 		setQuota(q)
 		return 2 * time.Minute
@@ -247,7 +253,7 @@ func claudeQuota() time.Duration {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.anthropic.com/api/oauth/usage", nil)
-	req.Header.Set("Authorization", "Bearer "+cred.OAuth.AccessToken)
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("anthropic-beta", "oauth-2025-04-20")
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := http.DefaultClient.Do(req)
@@ -353,6 +359,34 @@ func parseClaudeUsage(body []byte) ([]pcLimit, string) {
 		extra = fmt.Sprintf("Uso extra ligado · %.0f%%", u.Extra.Utilization)
 	}
 	return out, extra
+}
+
+// expiryMillis: expiresAt as Unix milliseconds, whether it came as a number (ms or s) or an ISO date.
+func expiryMillis(v any) int64 {
+	switch x := v.(type) {
+	case float64:
+		if x < 1e11 { // seconds
+			return int64(x * 1000)
+		}
+		return int64(x)
+	case string:
+		if t, err := time.Parse(time.RFC3339Nano, x); err == nil {
+			return t.UnixMilli()
+		}
+		var n float64
+		if _, err := fmt.Sscan(x, &n); err == nil {
+			return expiryMillis(n)
+		}
+	}
+	return 0
+}
+
+func shortErr(err error) string {
+	s := err.Error()
+	if len(s) > 60 {
+		s = s[:60] + "…"
+	}
+	return s
 }
 
 func claudePlan(sub, tier string) string {
