@@ -1,5 +1,14 @@
 [
   {
+    "n": 6,
+    "date": "2026-12-01",
+    "items": [
+      "Nova aba Tempo: tempo de tela do PC hoje, comparado com ontem e com a semana",
+      "As horas do dia, os últimos 7 dias e os apps mais usados hoje",
+      "Os números vêm do StayFree instalado no PC"
+    ]
+  },
+  {
     "n": 5,
     "date": "2026-12-01",
     "items": [

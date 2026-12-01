@@ -35,12 +35,13 @@ import (
 )
 
 type pcSnapshot struct {
-	At    int64     `json:"at"`
-	Host  string    `json:"host"`
-	Sys   *pcSys    `json:"sys"`
-	Procs []pcProc  `json:"procs"`
-	AI    []pcQuota `json:"ai"`
-	GH    *pcGitHub `json:"gh"`
+	At     int64     `json:"at"`
+	Host   string    `json:"host"`
+	Sys    *pcSys    `json:"sys"`
+	Procs  []pcProc  `json:"procs"`
+	AI     []pcQuota `json:"ai"`
+	GH     *pcGitHub `json:"gh"`
+	Screen *pcScreen `json:"screen,omitempty"` // the Tempo tab (screentime.go)
 }
 
 type pcSys struct {
@@ -131,6 +132,7 @@ func watchPC() {
 	}
 	go watchQuotas()
 	go watchGitHub()
+	go watchScreenTime()
 	for {
 		c := current()
 		if !connected() || c.Paused {
@@ -150,7 +152,7 @@ func watchPC() {
 			every = pcFastEvery
 		}
 		if time.Since(lastSent) >= every-time.Second {
-			snap := pcSnapshot{At: time.Now().Unix(), Host: host, Sys: sys, Procs: topProcesses(6), AI: quotasNow(), GH: githubNow()}
+			snap := pcSnapshot{At: time.Now().Unix(), Host: host, Sys: sys, Procs: topProcesses(6), AI: quotasNow(), GH: githubNow(), Screen: screenNow()}
 			var r struct {
 				Fast bool `json:"fast"`
 			}

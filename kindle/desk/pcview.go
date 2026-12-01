@@ -21,12 +21,13 @@ import (
 )
 
 type PCStats struct {
-	At    int64     `json:"at"`   // when the PC took this snapshot (unix seconds)
-	Host  string    `json:"host"` // the PC's name
-	Sys   *PCSys    `json:"sys"`
-	Procs []PCProc  `json:"procs"`
-	AI    []PCQuota `json:"ai"`
-	GH    *PCGitHub `json:"gh"`
+	At     int64     `json:"at"`   // when the PC took this snapshot (unix seconds)
+	Host   string    `json:"host"` // the PC's name
+	Sys    *PCSys    `json:"sys"`
+	Procs  []PCProc  `json:"procs"`
+	AI     []PCQuota `json:"ai"`
+	GH     *PCGitHub `json:"gh"`
+	Screen *PCScreen `json:"screen"` // the Tempo tab (tempoview.go)
 }
 
 type PCSys struct {

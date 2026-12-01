@@ -26,6 +26,9 @@ type AISession struct {
 var iaWaiting int
 
 func countWaiting(d *Desk) int {
+	if d == nil { // nothing from the server yet
+		return 0
+	}
 	n := 0
 	for _, s := range d.Sessions {
 		if s.Status == "waiting" {
