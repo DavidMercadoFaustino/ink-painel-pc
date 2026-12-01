@@ -49,6 +49,7 @@ type Desk struct {
 	Deck      *Deck           `json:"deck"`            // missing on the old Mac backend
 	Pomodoro  *Pomo           `json:"pomodoro"`
 	Music     *Music          `json:"music"`
+	PC        *PCStats        `json:"pc"` // the PC tab (pcview.go); nil on the original server
 	Settings  map[string]any  `json:"settings"`
 	// for the Auto theme: the computer in use's appearance ("dark", "light", "" = unknown)
 	// and today's sunrise / sunset
@@ -251,15 +252,24 @@ func (c *Client) Calendar(from, to int64, profile string) ([]Event, error) {
 // Desk fetches one screen's worth of data. music: the Music widget is showing, so the
 // computers should keep track of what's playing (they don't otherwise).
 func (c *Client) Desk(music ...bool) (*Desk, error) {
-	return c.DeskWait(context.Background(), len(music) > 0 && music[0], "")
+	return c.DeskWait(context.Background(), len(music) > 0 && music[0], false, "")
 }
 
 // DeskWait is Desk, but with rev (the last reply's) the server holds the request until
 // something changes, up to 25 s. ctx cancels it when the Kindle needs an answer now.
-func (c *Client) DeskWait(ctx context.Context, music bool, rev string) (*Desk, error) {
+// pc: the PC tab is open, so the PC should send its numbers every few seconds, and the
+// server holds the request for only 6 s (the numbers don't count as a change).
+func (c *Client) DeskWait(ctx context.Context, music, pc bool, rev string) (*Desk, error) {
 	path := "/api/desk"
 	if music {
 		path += "?music=1"
+	}
+	if pc {
+		if strings.Contains(path, "?") {
+			path += "&pc=1"
+		} else {
+			path += "?pc=1"
+		}
 	}
 	hc := c.hc
 	if rev != "" {
@@ -268,7 +278,11 @@ func (c *Client) DeskWait(ctx context.Context, music bool, rev string) (*Desk, e
 		} else {
 			path += "?"
 		}
-		path += "wait=25&rev=" + url.QueryEscape(rev)
+		wait := "25"
+		if pc {
+			wait = "6"
+		}
+		path += "wait=" + wait + "&rev=" + url.QueryEscape(rev)
 		hc = c.long
 	}
 	if statusQuery != "" { // how this Kindle is (ksync.go)

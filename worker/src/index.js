@@ -159,6 +159,8 @@ async function handle(request, env, ctx) {
       // their music app for the next minute (they stay quiet otherwise).
       if (url.searchParams.get("music") === "1" && (await db.settings()).music_sync) await db.wantMusic();
       if (url.searchParams.has("kb")) await db.kindleSeen(url.searchParams); // the Kindle says how it is
+      // ?pc=1: the Kindle shows the PC tab, so the PC sends its numbers every few seconds (POST /api/pc/stats)
+      if (url.searchParams.get("pc") === "1") await db.set("pc_want", now());
       // ?wait=25&rev=…: hold the request until something changes (any change bumps "rev"), at most
       // 25 s, so changes show at once and the Kindle asks less often. The reply always carries rev.
       const since = url.searchParams.get("rev");
@@ -455,6 +457,17 @@ async function handle(request, env, ctx) {
     }
 
     // Music: the helper reports what's playing; the Kindle sends play/pause/next/previous.
+    // The PC tab (painel do PC): Desk Buddy on the PC sends a snapshot of its system, busiest
+    // processes, AI quotas and GitHub. Only the newest is kept. The answer says how often to send:
+    // fast while a Kindle shows the tab (it asked with ?pc=1 in the last 30 s), slow otherwise.
+    if (path === "/api/pc/stats" && method === "POST") {
+      const b = await body(request);
+      const raw = JSON.stringify(b);
+      if (raw.length > 60000) throw new HttpError(400, "PC snapshot too big");
+      await db.set("pc_stats", { ...b, at: Number(b.at) || Math.floor(now()) });
+      const want = Number(await db.get("pc_want")) || 0;
+      return json({ ok: true, fast: now() - want < 30 });
+    }
     if (path === "/api/music/state" && method === "POST") {
       const b = await body(request);
       if (!(b.machine in MACHINES)) throw new HttpError(400, "machine must be mac or pc");
@@ -562,7 +575,7 @@ async function handle(request, env, ctx) {
   // Anything that changes data tells a waiting Kindle (GET /api/desk?wait). Heartbeats only when
   // the list or light / dark changed (above); logs and the computers' own reports don't count.
   if (method !== "GET" && res.status < 400 && (path.startsWith("/api/") || path.startsWith("/do/"))
-      && !/^\/api\/(heartbeat|kindle\/log|pair|deck\/icons|helper\/log|connect)/.test(path)) {
+      && !/^\/api\/(heartbeat|kindle\/log|pair|deck\/icons|helper\/log|connect|pc\/stats)/.test(path)) {
     await db.changed();
   }
 
@@ -1199,6 +1212,7 @@ class Store {
       })(),
       pomodoro: await this.pomoInfo(),
       music: musicNow(kv),
+      pc: kv.pc_stats ?? null, // the PC tab (its own freshness is in .at)
       settings: Object.fromEntries(Object.entries(SETTINGS).map(([k, d]) => [k, (kv.settings || {})[k] ?? d.def])),
       now: Math.floor(t),
       utc_offset: l.offset,

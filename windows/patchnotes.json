@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.3.1",
+    "date": "2026-12-01",
+    "items": [
+      "Painel do PC: envia CPU, memória, GPU, disco, rede, bateria e os processos mais pesados para a nova aba PC do Kindle",
+      "Cotas do Claude Code (pelo login do próprio Claude Code, só leitura) e do Codex (pelos registros locais)",
+      "GitHub pelo GitHub CLI (gh), se estiver instalado e com login"
+    ]
+  },
+  {
     "version": "1.3",
     "date": "2026-11-12",
     "items": [

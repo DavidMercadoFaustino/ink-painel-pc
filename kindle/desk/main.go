@@ -139,7 +139,7 @@ func loadUI(path string) *UI {
 		if ui.SetAt == 0 {
 			ui.SetDirty = true // never synced: send this Kindle's settings up first (ksync.go)
 		}
-		if s.Tab == "deck" || s.Tab == "calendar" || s.Tab == "weather" {
+		if s.Tab == "deck" || s.Tab == "calendar" || s.Tab == "weather" || s.Tab == "pc" {
 			ui.Tab = s.Tab
 		}
 	}
@@ -692,9 +692,10 @@ func run(cfg Config, client *Client, statePath, dir string) int {
 		music := ui.Cover || (ui.Tab == "tasks" && ui.Widget == "music" && !ui.SideHidden && !ui.Standby && !ui.Focus)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancelPoll, pollStart = cancel, time.Now()
+		pc := ui.Tab == "pc" && !ui.Standby && !ui.Focus && !ui.Settings && !ui.Cover
 		rev := lastRev
 		go func() {
-			d, err := client.DeskWait(ctx, music, rev)
+			d, err := client.DeskWait(ctx, music, pc, rev)
 			cancel()
 			results <- fetched{d, err, s, time.Now()}
 		}()
@@ -758,7 +759,7 @@ func run(cfg Config, client *Client, statePath, dir string) int {
 		}
 		minute = st.Now.Minute()
 		v := safeRender()
-		tabs := map[string]bool{"tasks": true, "deck": true, "calendar": true, "weather": true}
+		tabs := map[string]bool{"tasks": true, "deck": true, "calendar": true, "weather": true, "pc": true}
 		if view != nil && view.Kind != v.Kind && !(tabs[view.Kind] && tabs[v.Kind]) {
 			w = Flash // a different screen altogether: clear it properly
 		}
@@ -1548,8 +1549,8 @@ func run(cfg Config, client *Client, statePath, dir string) int {
 			// Two or more fingers swiped sideways: the next or previous tab (Tasks, Deck,
 			// Calendar, Weather). One-finger swipes keep their own jobs (pages, months, clocks).
 			if t.Fingers >= 2 && abs(dx) > 100 && abs(dx) > abs(dy) && ui.Edit == nil && !ui.Menu &&
-				(view.Kind == "tasks" || view.Kind == "deck" || view.Kind == "calendar" || view.Kind == "weather") {
-				tabs := []string{"tasks", "deck", "calendar", "weather"}
+				(view.Kind == "tasks" || view.Kind == "deck" || view.Kind == "calendar" || view.Kind == "weather" || view.Kind == "pc") {
+				tabs := []string{"tasks", "deck", "calendar", "weather", "pc"}
 				i := 0
 				for j, tb := range tabs {
 					if tb == ui.Tab {

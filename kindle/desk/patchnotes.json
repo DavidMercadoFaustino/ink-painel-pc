@@ -1,5 +1,16 @@
 [
   {
+    "n": 4,
+    "date": "2026-12-01",
+    "items": [
+      "Nova aba PC: CPU, RAM, GPU, disco, rede e bateria do seu PC, com as últimas variações",
+      "Cotas do Claude Code e do Codex, com quando cada limite reinicia",
+      "Os processos que mais usam o PC agora",
+      "GitHub: PRs esperando sua revisão e os seus, com o estado do CI",
+      "A aba atualiza a cada poucos segundos enquanto está aberta"
+    ]
+  },
+  {
     "n": 3,
     "date": "2026-11-12",
     "items": [

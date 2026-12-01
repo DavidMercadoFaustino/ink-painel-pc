@@ -230,6 +230,9 @@ func render(d *Desk, st Status, ui *UI) *View {
 				v.Splits = []int{sideX} // the day | the week
 			}
 			weatherView(v, st, ui)
+		case "pc":
+			v.Kind = "pc"
+			pcView(v, d, st)
 		default:
 			v.Kind = "tasks"
 			if !ui.SideHidden {
@@ -283,7 +286,7 @@ func render(d *Desk, st Status, ui *UI) *View {
 			headsUp(v, e, ui, st)
 		}
 	}
-	if v.Kind == "tasks" || v.Kind == "deck" || v.Kind == "calendar" || v.Kind == "weather" || v.Kind == "settings" {
+	if v.Kind == "tasks" || v.Kind == "deck" || v.Kind == "calendar" || v.Kind == "weather" || v.Kind == "pc" || v.Kind == "settings" {
 		if !ui.LightMenu && !ui.VolumeOpen && !ui.Menu && !ui.NotesModal && !ui.ServerPick && !ui.ClearAsk && ui.HeadsUpKey == "" {
 			decorate(v) // the theme's touches (themes.go), not over an open panel
 		}
@@ -408,7 +411,7 @@ func tabBar(v *View, ui *UI) {
 	tabs := []struct {
 		id, name string
 		glyph    func(img *image.Gray, cx, cy float64, c uint8)
-	}{{"tasks", "Tasks", tasksGlyph}, {"deck", "Deck", deckGlyph}, {"calendar", "Calendar", calendarGlyph}, {"weather", "Weather", weatherGlyph}}
+	}{{"tasks", "Tasks", tasksGlyph}, {"deck", "Deck", deckGlyph}, {"calendar", "Calendar", calendarGlyph}, {"weather", "Weather", weatherGlyph}, {"pc", "PC", pcGlyph}}
 	tf := face("uiBold", 16)
 	switch tabStyle {
 	case "icons": // three square icon buttons, current one filled

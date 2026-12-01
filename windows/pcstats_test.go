@@ -1,0 +1,100 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+func TestParseClaudeUsageNew(t *testing.T) {
+	body := []byte(`{"limits":[
+		{"kind":"session","percent":42.5,"resets_at":"2026-12-01T15:00:00Z"},
+		{"kind":"weekly_all","percent":67,"resets_at":"2026-12-04T10:00:00.123Z"},
+		{"kind":"weekly_scoped","percent":23,"resets_at":"2026-12-04T10:00:00Z","scope":{"model":{"display_name":"Opus"}}}],
+		"extra_usage":{"is_enabled":true,"utilization":12}}`)
+	ls, extra := parseClaudeUsage(body)
+	if len(ls) != 3 {
+		t.Fatalf("got %d limits", len(ls))
+	}
+	if ls[0].Label != "Sessão de 5 h" || ls[0].Pct != 42.5 || ls[0].Resets != time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC).Unix() {
+		t.Errorf("session: %+v", ls[0])
+	}
+	if ls[1].Label != "Semanal" || ls[1].Resets == 0 {
+		t.Errorf("weekly: %+v", ls[1])
+	}
+	if ls[2].Label != "Semanal · Opus" {
+		t.Errorf("scoped: %+v", ls[2])
+	}
+	if extra != "Uso extra ligado · 12%" {
+		t.Errorf("extra: %q", extra)
+	}
+}
+
+func TestParseClaudeUsageLegacy(t *testing.T) {
+	ls, extra := parseClaudeUsage([]byte(`{"five_hour":{"utilization":10,"resets_at":"2026-12-01T15:00:00Z"},"seven_day":{"utilization":55,"resets_at":null}}`))
+	if len(ls) != 2 || ls[0].Label != "Sessão de 5 h" || ls[1].Pct != 55 || ls[1].Resets != 0 || extra != "" {
+		t.Fatalf("legacy: %+v %q", ls, extra)
+	}
+	if ls, _ := parseClaudeUsage([]byte(`not json`)); ls != nil {
+		t.Fatal("bad json should give nothing")
+	}
+}
+
+func TestClaudePlan(t *testing.T) {
+	for _, c := range [][3]string{{"max", "default_claude_max_5x", "Max 5x"}, {"max", "default_claude_max_20x", "Max 20x"}, {"pro", "", "Pro"}, {"", "", ""}} {
+		if got := claudePlan(c[0], c[1]); got != c[2] {
+			t.Errorf("claudePlan(%q,%q) = %q, want %q", c[0], c[1], got, c[2])
+		}
+	}
+}
+
+func TestParseCodexLimits(t *testing.T) {
+	mod := time.Unix(1_800_000_000, 0)
+	line := []byte(`{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"plan_type":"plus",
+		"primary":{"used_percent":12.5,"window_minutes":300,"resets_in_seconds":3600},
+		"secondary":{"used_percent":31,"window_minutes":10080,"resets_at":1800400000}}}}`)
+	q, ok := parseCodexLimits(line, mod)
+	if !ok || q.Plan != "Plus" || len(q.Limits) != 2 {
+		t.Fatalf("codex: %+v %v", q, ok)
+	}
+	if q.Limits[0].Label != "Sessão de 5 h" || q.Limits[0].Resets != 1_800_003_600 || q.Limits[0].Pct != 12.5 {
+		t.Errorf("primary: %+v", q.Limits[0])
+	}
+	if q.Limits[1].Label != "Semanal" || q.Limits[1].Resets != 1_800_400_000 {
+		t.Errorf("secondary: %+v", q.Limits[1])
+	}
+	if _, ok := parseCodexLimits([]byte(`{"payload":{}}`), mod); ok {
+		t.Error("no rate_limits should not parse")
+	}
+}
+
+func TestParseGitHub(t *testing.T) {
+	b := []byte(`{"data":{"viewer":{"login":"david","pullRequests":{"nodes":[
+		{"number":31,"title":"SMC","isDraft":false,"reviewDecision":"APPROVED","repository":{"nameWithOwner":"david/redistricting"},
+		 "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"SUCCESS"}}}]}},
+		{"number":2,"title":"sem CI","isDraft":true,"reviewDecision":null,"repository":{"nameWithOwner":"david/x"},
+		 "commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]}},
+		"search":{"nodes":[{"number":142,"title":"Ajusta","author":{"login":"gibson"},"repository":{"nameWithOwner":"camara/painel"}},{}]}}}`)
+	g, err := parseGitHub(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.User != "david" || len(g.Mine) != 2 || g.Mine[0].CI != "SUCCESS" || g.Mine[1].CI != "" || !g.Mine[1].Draft {
+		t.Errorf("mine: %+v", g.Mine)
+	}
+	if len(g.Reviews) != 1 || g.Reviews[0].Author != "gibson" || g.Reviews[0].Num != 142 {
+		t.Errorf("reviews: %+v", g.Reviews)
+	}
+	if _, err := parseGitHub([]byte(`{"errors":[{"message":"Bad credentials"}]}`)); err == nil {
+		t.Error("errors without data should fail")
+	}
+}
+
+func TestSetQuotaKeepsLastGood(t *testing.T) {
+	quotas = map[string]pcQuota{}
+	setQuota(pcQuota{ID: "claude", Name: "Claude Code", Plan: "Max", Limits: []pcLimit{{"Semanal", 50, 0}}})
+	setQuota(pcQuota{ID: "claude", Name: "Claude Code", Error: "Sem conexão"})
+	q := quotasNow()
+	if len(q) != 1 || len(q[0].Limits) != 1 || q[0].Error != "Sem conexão" || q[0].Plan != "Max" {
+		t.Fatalf("kept: %+v", q)
+	}
+}
