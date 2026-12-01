@@ -7,6 +7,16 @@
 
 <h1 align="center">Desk Buddy</h1>
 
+> [!IMPORTANT]
+> **Versão modificada (fork) do [Desk Buddy](https://github.com/deskbuddy-app/desk-buddy) — não é a versão oficial.**
+> Acrescenta uma aba **PC** no Kindle (sistema do PC, processos, cotas do Claude Code e do Codex, GitHub, sessões do Claude Code e tempo de tela pelo StayFree).
+> Baseada no Desk Buddy 1.3, sob a mesma licença MIT, e não endossada pelos autores originais.
+> **Tudo o que mudou está em [docs/painel-pc.md](docs/painel-pc.md).** O restante deste README é o do projeto original.
+> Os botões de download abaixo apontam para as releases *deste* repositório, que ainda não tem nenhuma: a versão oficial,
+> **sem** a aba PC, está em [deskbuddy-app/desk-buddy/releases](https://github.com/deskbuddy-app/desk-buddy/releases).
+>
+> *Modified fork of Desk Buddy, not the official app: it adds a PC tab (system, processes, AI quotas, GitHub, Claude Code sessions, screen time). See [docs/painel-pc.md](docs/painel-pc.md). Not endorsed by the original authors.*
+
 <p align="center"><b>Turn an old jailbroken Kindle into a calm desk companion.</b><br>Your tasks, calendar, weather, music and a clock, on e-ink, next to your computer.</p>
 
 <p align="center">
