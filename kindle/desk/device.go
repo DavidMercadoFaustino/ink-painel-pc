@@ -453,9 +453,31 @@ func setFrontLight(n int) {
 
 func clearScreen() { exec.Command(fbinkBin, "-q", "-c", "-f").Run() }
 
+// fromKOReader: opened by the KOReader plugin (deskbuddy.koplugin), which waits for us
+// and redraws itself when we exit. run.sh sets DESK_HOST=koreader.
+var fromKOReader = os.Getenv("DESK_HOST") == "koreader"
+
+// exitLabel / exitHint: where "Exit" takes you.
+func exitLabel() string {
+	if fromKOReader {
+		return "Back to KOReader"
+	}
+	return "Exit to Kindle"
+}
+
+func exitHint() string {
+	if fromKOReader {
+		return "Back to the book you were reading"
+	}
+	return "Back to your library and books"
+}
+
 // pauseKindleUI freezes the Kindle's own UI processes (both older cvm and newer 2022/2024
 // kppMainApp / mesquite / webreader) so they cannot draw over Desk Buddy.
 func pauseKindleUI() {
+	if fromKOReader {
+		return // run.sh pauses the Kindle UI and puts it back exactly as KOReader had it
+	}
 	if _, err := os.Stat("/mnt/us"); err != nil {
 		return
 	}
@@ -465,6 +487,9 @@ func pauseKindleUI() {
 
 // resumeKindleUI wakes the Kindle's own UI processes when leaving Desk Buddy.
 func resumeKindleUI() {
+	if fromKOReader {
+		return // KOReader is still running underneath: don't wake the Kindle UI over it
+	}
 	if _, err := os.Stat("/mnt/us"); err != nil {
 		return
 	}

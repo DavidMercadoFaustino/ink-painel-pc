@@ -46,6 +46,25 @@ que guarda o uso em `usage.db` (SQLite). A cada minuto o Desk Buddy **copia** o 
 uma pasta temporária e lê a cópia — os arquivos do StayFree nunca são abertos diretamente. Só o
 resumo (minutos por dia, por hora e por app) vai para o servidor.
 
+### Abrir pelo KOReader
+
+Plugin do KOReader em `kindle/koreader/deskbuddy.koplugin` (copie para `koreader/plugins/` no
+Kindle). Ele aparece em **Ferramentas › Mais ferramentas › Desk Buddy** e como a ação
+**Abrir Desk Buddy** no gerenciador de gestos e no menu rápido.
+
+Como funciona:
+- o plugin solta o touchscreen (o KOReader o "agarra" com `EVIOCGRAB`), roda
+  `/mnt/us/desk/run.sh --koreader` e espera;
+- nesse modo o `run.sh` anota quais processos da interface do Kindle estavam pausados, pausa todos
+  enquanto o Desk Buddy roda e, na saída, deixa cada um como estava — sem acordar a interface da
+  Amazon nem mandar para a tela inicial;
+- o app (com `DESK_HOST=koreader`) não mexe na interface do Kindle e o menu mostra
+  **Back to KOReader**;
+- ao sair do Desk Buddy (botão liga/desliga, segurar o relógio 3 s ou o menu), o plugin pega o
+  touchscreen de volta e redesenha a tela inteira: você volta para onde estava no KOReader.
+
+Aberto pela biblioteca do Kindle, o Desk Buddy continua funcionando como antes.
+
 ## Privacidade
 
 - Tudo continua local: PC → servidor do Desk Buddy no próprio PC → Kindle na rede de casa.
@@ -58,7 +77,8 @@ resumo (minutos por dia, por hora e por app) vai para o servidor.
 
 | Parte | Arquivos |
 |---|---|
-| Kindle (Go) | `kindle/desk/pcview.go` (página Sistema e seletor), `iaview.go`, `tempoview.go`; ajustes em `api.go`, `main.go`, `ui.go` |
+| Kindle (Go) | `kindle/desk/pcview.go` (página Sistema e seletor), `iaview.go`, `tempoview.go`; ajustes em `api.go`, `main.go`, `ui.go`; modo KOReader em `device.go` e `kindle-files/run.sh` |
+| KOReader (Lua) | `kindle/koreader/deskbuddy.koplugin` |
 | Windows (Go) | `windows/pcstats.go`, `pcstats_windows.go`, `pcstats_other.go` (sistema, processos, cotas, GitHub), `credman_windows.go` (login do Claude no Gerenciador de Credenciais), `claudesessions*.go` (sessões), `screentime.go` (StayFree); testes em `*_test.go` |
 | Servidor (JS) | `worker/src/index.js`: `POST /api/pc/stats`, `POST /api/claude/sessions`; `/api/desk` devolve `pc`, `sessions` e `sessions_at` |
 

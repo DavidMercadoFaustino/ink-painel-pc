@@ -595,8 +595,8 @@ func profileMenu(v *View, d *Desk) {
 	fillRect(img, image.Rect(fb.Min.X+52, sy+4, box.Max.X-20, sy+5), grey4)
 	ex := image.Rect(box.Min.X+8, sy+6, box.Max.X-8, sy+66)
 	exitGlyph(img, float64(ex.Min.X+26), float64(ex.Min.Y+28), ink)
-	drawText(img, tf, ex.Min.X+52, ex.Min.Y+30, "Exit to Kindle", ink)
-	drawText(img, sf, ex.Min.X+52, ex.Min.Y+52, "Back to your library and books", grey2)
+	drawText(img, tf, ex.Min.X+52, ex.Min.Y+30, exitLabel(), ink)
+	drawText(img, sf, ex.Min.X+52, ex.Min.Y+52, exitHint(), grey2)
 	v.add(Target{R: ex, Show: ex.Inset(2), Act: "quitapp"})
 }
 
@@ -1187,7 +1187,7 @@ func connecting(v *View, st Status) {
 		drawCentered(img, face("ui", 20), LW/2, 330, "Find the computer running Desk Buddy on this Wi-Fi.", grey2)
 		find := pillAt(img, image.Rect(LW/2-120, 380, LW/2+120, 426), "Find it", true)
 		v.add(Target{R: find.Inset(-6), Show: find, Act: "serverpick"})
-		quit := pillAt(img, image.Rect(LW/2-120, 540, LW/2+120, 586), "Exit to Kindle", false)
+		quit := pillAt(img, image.Rect(LW/2-120, 540, LW/2+120, 586), exitLabel(), false)
 		v.add(Target{R: quit.Inset(-6), Show: quit, Act: "quitapp"})
 		return
 	}
@@ -1207,7 +1207,7 @@ func connecting(v *View, st Status) {
 		other := pillAt(img, image.Rect(LW/2-160-8, 482, LW/2+168, 528), "Use another computer…", false)
 		v.add(Target{R: other.Inset(-6), Show: other, Act: "serverpick"})
 	}
-	quit := pillAt(img, image.Rect(LW/2-120, 550, LW/2+120, 596), "Exit to Kindle", false)
+	quit := pillAt(img, image.Rect(LW/2-120, 550, LW/2+120, 596), exitLabel(), false)
 	v.add(Target{R: quit.Inset(-6), Show: quit, Act: "quitapp"})
 }
 

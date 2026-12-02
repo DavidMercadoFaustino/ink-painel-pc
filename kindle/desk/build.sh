@@ -10,4 +10,6 @@ cp kindle-files/run.sh dist/desk/
 # a new Kindle starts with no server: it finds the computer on the Wi-Fi (Find it → Allow)
 if [ -f kindle-files/config.json ]; then cp kindle-files/config.json dist/desk/; else cp kindle-files/config.example.json dist/desk/config.json; fi
 cp kindle-files/launcher.sh "dist/documents/Desk Buddy.sh"
+# the KOReader plugin: copy dist/koreader/plugins/deskbuddy.koplugin into the Kindle's koreader/plugins
+mkdir -p dist/koreader/plugins && cp -r ../koreader/deskbuddy.koplugin dist/koreader/plugins/
 ls -la dist/desk dist/documents

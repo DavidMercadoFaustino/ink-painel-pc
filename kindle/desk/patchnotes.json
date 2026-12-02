@@ -1,5 +1,14 @@
 [
   {
+    "n": 8,
+    "date": "2026-12-02",
+    "items": [
+      "Abra o Desk Buddy de dentro do KOReader: plugin Desk Buddy (Ferramentas ou um gesto)",
+      "Ao sair, você volta para o KOReader no mesmo ponto, sem passar pela tela inicial do Kindle",
+      "Aberto pelo KOReader, o menu mostra Back to KOReader no lugar de Exit to Kindle"
+    ]
+  },
+  {
     "n": 7,
     "date": "2026-12-01",
     "items": [
