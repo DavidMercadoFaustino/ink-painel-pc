@@ -687,8 +687,20 @@ func readPower(press chan<- struct{}) {
 				return
 			}
 			log.Printf("power button: listening on %s", d)
+			// Signal on the release, not the press: then the whole press happens while we
+			// still hold the grab, and the Kindle (or KOReader underneath) never sees a stray
+			// release that would put it to sleep right after we leave.
+			pressed := false
 			err = readEvents(f, func(e inputEvent) {
-				if e.typ == evKey && e.code == keyPower && e.val == 1 {
+				if e.typ != evKey || e.code != keyPower {
+					return
+				}
+				if e.val == 1 {
+					pressed = true
+					return
+				}
+				if e.val == 0 && pressed {
+					pressed = false
 					select {
 					case press <- struct{}{}:
 					default:
